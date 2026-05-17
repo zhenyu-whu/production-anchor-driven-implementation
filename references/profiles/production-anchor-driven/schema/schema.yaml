@@ -1,0 +1,286 @@
+name: production-anchor-driven
+version: 1
+description: Production implementation workflow - proposal -> specs -> design -> acceptance-driven tasks, directly consuming reviewed source anchors from openspec/orchestrate without source-truth or separate acceptance artifacts
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Initial proposal document with canonical source-anchor coverage register
+    template: proposal.md
+    instruction: |
+      Create the proposal document that establishes WHY this production change is needed, WHAT production capability boundary it owns, and WHICH reviewed source anchors are mandatory for all downstream artifacts.
+
+      Core rule:
+      - This schema consumes the completed `source-aligned-change-plan-coverage` outputs directly. Do not create or depend on `source-truth.md`, `acceptance.md`, `source-anchors/`, `source-anchor-index.md`, `change-source-map.md`, or any new pre-proposal artifact.
+      - The reviewed Phase 2 per-change anchor file is the canonical source input for this change. Phase 3 coverage review proves global source-document coverage; proposal does not repeat source discovery.
+      - Proposal MUST include a `Source Anchor Coverage Register` that assigns stable per-change Source Anchor IDs (`SA-001`, `SA-002`, ...) to every canonical anchor row. Downstream artifacts MUST cite exact `SA-###` IDs, never ranges.
+      - The proposal may group source anchors into concise product or technical scope, but it MUST NOT omit, soften, or narrow any current-change source-backed behavior, preserve boundary, explicit non-goal, dependency, failure path, verification obligation, or proposal-level implementation gap recorded in the canonical anchor file.
+      - Proposal MUST prove that every implementation-candidate anchor was re-read through its original `Source Document` + `Lines` window before scope was summarized. Implementation-candidate means `Coverage Status` is `current-change` or `capability-boundary`, or the canonical row's `Roles` marks it as direct capability-boundary work. The proposal may avoid bulk source rediscovery, but it may not rely only on the anchor summary for these anchors.
+
+      Before writing:
+      - Read `openspec/orchestrate/reports/alignment-final-report.md` and confirm the final decision is `complete`.
+      - Read `openspec/orchestrate/reviews/coverage-review.md` and confirm the selected change has no blocker.
+      - Read `openspec/orchestrate/change-plan.md` and locate the exact planned change. Use the change slug from the plan and `openspec/orchestrate/change-capability-anchors/index.md`.
+      - Read the canonical change anchor file at `openspec/orchestrate/change-capability-anchors/<change-slug>/<change-slug>.md`.
+      - Read every planned capability anchor file under `openspec/orchestrate/change-capability-anchors/<change-slug>/capability-anchors/*.md`.
+      - Check `openspec/specs/` only to determine whether the proposal capabilities are new or modified. Existing specs must not narrow or replace reviewed source anchors.
+      - Re-read original source documents in focused windows around every implementation-candidate canonical anchor: `Coverage Status` is `current-change` or `capability-boundary`, or `Roles` marks direct capability-boundary work. For preserve, non-goal, later-change, reference-only, prototype-only, duplicate, or no-impact anchors, re-read the focused window when needed to preserve exact boundary language or avoid ambiguity.
+      - Record a proposal `Source Window Read Set` listing the exact source windows re-read for all implementation-candidate anchors. Do not rediscover source truth or bulk-read source docs.
+
+      Blocking conditions:
+      - Stop if the change is not present in `openspec/orchestrate/change-plan.md`.
+      - Stop if Phase 3 final decision is not `complete`.
+      - Stop if the canonical anchor file is missing, has no anchor table, contains `unclassified` or `unresolved-conflict` anchors, or records blockers that affect this change.
+      - Stop if a planned capability increment lacks a matching capability anchor file, unless the canonical file records an explicit non-blocking capability gap.
+      - Stop if any implementation-candidate anchor points to a missing source document, unusable line range, or source window that cannot be re-read.
+      - Stop if the user request expands beyond the planned change boundary. Ask for a new source-aligned change-plan pass instead of expanding scope inside proposal.
+
+      Source Anchor ID rules:
+      - Assign `SA-###` IDs in the same order as canonical anchor table rows.
+      - Each canonical anchor row MUST have exactly one Source Anchor ID in the proposal register.
+      - Preserve the canonical `Source Document`, `Anchor`, `Lines`, `Source Phrase`, `Coverage Status`, `Capabilities`, `Roles`, `Rationale`, and `Propose Use` values closely enough that downstream artifacts can trace back to the canonical row.
+      - `current-change` anchors, `capability-boundary` anchors, and rows whose `Roles` mark direct capability-boundary work are implementation candidates. `preserve-existing`, `explicit-non-goal`, `later-change`, `reference-only`, `superseded`, `prototype-only-not-production`, `duplicate`, and `no-product-or-system-impact` anchors are boundary, guardrail, or verification context; do not turn them into new implementation scope unless the canonical rationale says so.
+      - Every implementation-candidate anchor MUST have non-empty downstream coverage expectations for specs, design, tasks, and proof. If an implementation-candidate anchor cannot map to any capability, requirement, design obligation, or acceptance slice, record a blocker instead of leaving an orphan `SA-###`.
+
+      Proposal-specific constraints:
+      - `What Changes` MUST cite exact `SA-###` IDs and name relevant product surfaces, routes, domain commands, APIs, database entities/migrations, worker jobs, events/SSE streams, storage/assets, auth/security rules, billing/entitlement rules, observability/ops surfaces, deployment constraints, and verification surfaces when source-backed.
+      - `Capabilities` MUST match the planned capability increments for this change, except when a canonical capability gap or source-backed conflict requires a blocker.
+      - `Production Source Coverage` MUST list exact source files, anchor titles, line ranges, and `SA-###` IDs from the proposal register. Do not add broad whole-document reading obligations.
+      - `Source Window Read Set` MUST list each re-read source window, the matching `SA-###`, and whether the re-read changed or confirmed the proposal interpretation.
+      - `Non-Goals` MUST include explicit non-goal, later-change, preserve, superseded, or forbidden-drift anchors that constrain this change.
+      - Proposal MUST preserve proposal-level implementation details that source anchors intentionally leave to propose/design, such as API route naming or minimal schema choices, as open design decisions rather than pretending they were source-defined.
+
+      Required sections:
+      - **Anchor Source Preconditions**
+      - **Why**
+      - **Change Plan Boundary**
+      - **What Changes**
+      - **Capabilities**
+      - **Source Anchor Coverage Register**
+      - **Production Source Coverage**
+      - **Source Window Read Set**
+      - **Non-Goals**
+      - **Impact**
+      - **Rollout / Readiness**
+      - **Proposal Alignment Gate**
+    requires: []
+
+  - id: specs
+    generates: "specs/**/*.md"
+    description: Detailed specifications derived from proposal source anchors
+    template: spec.md
+    instruction: |
+      Create specification files that define WHAT the production system should do.
+
+      Before writing:
+      - Read `proposal.md` first. Treat its `Source Anchor Coverage Register` as the mandatory source-reading interface for this change.
+      - For each capability listed in proposal, read the matching per-change capability anchor file under `openspec/orchestrate/change-capability-anchors/<change-slug>/capability-anchors/<capability>.md`.
+      - For each selected `SA-###`, re-read only the original source document focused around the registered `Source Document` + `Lines` when needed to preserve exact behavior, identifiers, failure paths, or verification expectations.
+      - Build a capability-to-anchor map before drafting. Every proposal implementation-candidate `SA-###` MUST either map to one capability's requirements/scenarios or be explicitly documented as a preserve/deferred/non-goal guard using the proposal register status.
+      - If modifying an existing capability, read `openspec/specs/<capability>/spec.md` before drafting the delta spec.
+
+      Source Anchor closure:
+      - Specs MUST convert every current-change source anchor relevant to the capability into normative requirements and scenarios, or explicitly capture it as preserve/deferred/non-goal when the proposal register marks that boundary.
+      - Every requirement MUST cite exact `SA-###` IDs under `Source Anchors:`.
+      - Source Anchor references MUST enumerate exact IDs, for example `SA-001, SA-002, SA-003`. Ranges such as `SA-001-SA-010`, `SA-001..SA-010`, or `SA-001 through SA-010` are forbidden.
+      - Requirements and scenarios MUST preserve implementation-relevant edge cases, failure states, disabled states, data/API contracts, auth/security rules, operational constraints, verification obligations, and explicit non-goals from the source anchors.
+      - No implementation-candidate anchor may remain orphaned after specs. If such an anchor does not produce a requirement/scenario, the spec MUST name the exact `SA-###`, explain the source-backed boundary status, and mark it as preserve/deferred/non-goal only when the proposal register supports that status.
+
+      Create one spec file per capability listed in proposal's Capabilities section:
+      - New capabilities: use the exact kebab-case capability name (`specs/<capability>/spec.md`).
+      - Modified capabilities: use the existing spec folder name from `openspec/specs/<capability>/`.
+
+      Delta operations:
+      - Use `## ADDED Requirements` for new behavior.
+      - Use `## MODIFIED Requirements` for changed behavior, copying the full existing requirement block before editing.
+      - Use `## REMOVED Requirements` only with **Reason** and **Migration**.
+      - Use `## RENAMED Requirements` only with `FROM:` / `TO:`.
+
+      Format requirements:
+      - Each requirement: `### Requirement: <name>` followed by normative behavior.
+      - Requirement names and scenario names SHOULD be Chinese when they are authored by the agent. Keep English only for exact source-native names, existing requirement names, API/DB/package identifiers, or other stable technical terms.
+      - Use SHALL/MUST/MUST NOT for normative requirements.
+      - Every requirement MUST include `Source Anchors:` bullets with exact `SA-###` IDs and short obligation summaries.
+      - Every requirement MUST include `Source Trace:` bullets with concrete source paths, anchor titles, line ranges, product workflows, architecture sections, routes, domain commands, DTOs, tables, migrations, events, jobs, queues, storage assets, auth rules, entitlement rules, prototype scenes, object states, fixture slices, responsive rules, ops processes, deployment environments, or verification rows as applicable.
+      - Each scenario: `#### Scenario: <name>` with WHEN/THEN format. Scenarios MUST use exactly 4 hashtags.
+      - Every requirement MUST have at least one scenario.
+
+      Final alignment gate:
+      - Every spec file MUST end with `## Production Alignment Gate`.
+      - The gate MUST enumerate Source Anchor IDs covered, source docs and line ranges read, capability anchor file consumed, product workflow coverage, prototype route/object/responsive coverage when relevant, architecture/module coverage, data/API/backend coverage, auth/security/privacy coverage, async/realtime/worker coverage, storage/asset coverage, observability/ops/deployment coverage, verification coverage, and forbidden drift checked.
+      - The gate MUST include `Orphan implementation-candidate Source Anchors: none` or list blockers. It MUST also list focused source windows re-read for exact behavior.
+      - If any relevant source anchor is not represented in specs, stop and revise proposal/specs before continuing.
+    requires:
+      - proposal
+
+  - id: design
+    generates: design.md
+    description: Technical design document with source-anchor-backed implementation details
+    template: design.md
+    instruction: |
+      Create the design document that explains HOW to implement the production change.
+
+      Before writing:
+      - Read proposal and all delta specs.
+      - Use proposal's `Source Anchor Coverage Register`, spec `Source Anchors`, and spec `Source Trace` as the source-reading interface.
+      - Re-read original source documents only through focused `Source Document` + `Lines` windows from registered `SA-###` IDs when design needs exact product behavior, architecture/module boundaries, data/API shape, auth/security constraints, async/worker behavior, UI/prototype fidelity, observability, deployment, or verification detail.
+      - Do not rediscover source truth. If design needs source detail not reachable from proposal/spec anchors, revise proposal/specs or report a blocker.
+      - Build a design source-anchor matrix before drafting. Every implementation-candidate `SA-###` and every in-scope spec scenario MUST map to at least one design obligation or an explicit blocker.
+
+      Design-specific constraints:
+      - Design MUST be source-backed. If a design choice cannot trace to Source Anchors, proposal/specs, or focused original source lines, remove it or record it as an open question.
+      - Design MUST provide an implementation approach for every spec requirement and every current-change source anchor.
+      - Design MUST explain how the change consumes and preserves source-defined architecture, runtime, package/module boundaries, routing/navigation, data ownership, transactions, auth, async processing, realtime streams, storage, provider boundaries, rendering chain, deployment, and verification strategy.
+      - When source anchors define behavior but not exact implementation shape, design MUST choose the smallest source-compatible technical shape and label it as a source-backed implementation decision. It MUST NOT add product scope, new capability, new provider, new persistent domain concept, or new user-visible workflow.
+      - Design MUST NOT replace source-backed production behavior with placeholder, diagnostic, mock-only, static-only, fixture-only, registry-only, or sandbox-only behavior unless the relevant anchor is explicitly deferred, non-goal, reference-only, or prototype-only-not-production.
+      - Every source-backed implementation decision MUST record: the source gap it resolves, the chosen minimal technical shape, the `SA-###` IDs it satisfies, and the larger alternatives rejected to avoid scope expansion.
+      - No implementation-candidate `SA-###` may remain without module/data/API/auth/worker/frontend/ops/verification placement when that domain is applicable. If placement is impossible, record a blocker instead of leaving behavior for implementers to infer.
+
+      Section depth requirements:
+      - Architecture / Module Boundary Design MUST list package ownership, import direction, exported entry points, forbidden imports, and cross-package contract locations.
+      - Domain / Data / Migration Design MUST define table/entity shape, constraints, indexes, migration ownership, transaction boundaries, idempotency strategy, repository function contracts, and forbidden columns/entities where applicable.
+      - API / Auth / Security Design MUST define route/handler responsibilities, DTO validation, session/cookie handling, actor resolution, authorization entry points, return target sanitization, and sensitive-data redaction.
+      - Async / Realtime / AI / Worker Design MUST define job/event/stream/provider contracts, payloads, ownership, locking/idempotency/retry behavior, sandbox/test-double boundary, and explicit deferred boundaries.
+      - Frontend / UX / Prototype Fidelity Design MUST define route/component responsibilities, props/events/state model, state transitions, disabled/failure/retry behavior, responsive variants, and local-versus-persisted state.
+      - Observability / Ops / Deployment Design MUST define log/event categories, allowed and forbidden fields, config keys or categories, environment differences, migration ordering, staging smoke expectations, and rollback constraints.
+      - Verification Design MUST map each major behavior to concrete proof: unit, DB integration, route/API, worker/job, SSE/outbox, provider sandbox, storage/asset, component, E2E, responsive visual/DOM check, static forbidden-drift check, config validation, log redaction assertion, or staging smoke.
+
+      Required sections:
+      - **Context**
+      - **Goals / Non-Goals**
+      - **Production Source Map**
+      - **Decisions**
+      - **Architecture / Module Boundary Design**
+      - **Domain / Data / Migration Design**
+      - **API / Auth / Security Design**
+      - **Async / Realtime / AI / Worker Design**
+      - **Frontend / UX / Prototype Fidelity Design**
+      - **Observability / Ops / Deployment Design**
+      - **Verification Design**
+      - **Rollout / Compatibility**
+      - **Production Alignment Gate**
+      - **Risks / Trade-offs**
+      - **Open Questions**
+
+      The `Production Alignment Gate` MUST answer:
+      - Which Source Anchor IDs are implemented, preserved, deferred, or used as forbidden-drift guards.
+      - Whether every spec scenario has a corresponding implementation contract in design.
+      - Whether every implementation-candidate Source Anchor has a design obligation or explicit blocker.
+      - Whether every source-backed implementation decision is minimal and has rejected scope-expanding alternatives.
+      - Whether every data mutation has table/column/constraint/transaction/idempotency details when applicable.
+      - Whether every route/API/auth path has request/session/response/error handling details when applicable.
+      - Whether every UI state has owner component, transition trigger, disabled/failure/recovery behavior, and responsive handling when applicable.
+      - Whether every observability requirement has allowed fields, forbidden fields, and failure classes or event categories when applicable.
+      - Whether any design section still requires implementers to infer behavior not stated in anchors, specs, or design.
+    requires:
+      - proposal
+      - specs
+
+  - id: tasks
+    generates: tasks.md
+    description: Acceptance-driven implementation checklist with source-anchor traceability and proof
+    template: tasks.md
+    instruction: |
+      Create the task list that breaks down production implementation work and embeds acceptance as the completion standard.
+
+      Purpose:
+      - This schema has no separate `acceptance.md`. `tasks.md` is the apply-ready execution and acceptance contract.
+      - Tasks MUST be grouped by acceptance slices. Each acceptance slice describes a user/system-observable behavior, the exact Source Anchors it proves, and the primary evidence required.
+      - A slice may contain multiple implementation tasks and MUST contain at least one verification or acceptance task whose proof is strong enough to accept that slice.
+      - Completion of all tasks means implementation and acceptance proof are complete. Do not defer final acceptance to a separate artifact.
+
+      Before writing:
+      - Read proposal, all delta specs, and design.
+      - Use proposal's `Source Anchor Coverage Register`, spec `Source Anchors`, and design `Production Source Map` as the source-reading interface.
+      - Re-read original source documents only through focused `Source Document` + `Lines` windows from relevant `SA-###` IDs when needed to make task proof source-equivalent.
+      - Treat missing or failed proposal/spec/design alignment gates as blockers.
+      - Build indexes for proposal `SA-###` rows, spec scenarios, design obligations, AC sections, checkbox task IDs, and coverage table references before finalizing tasks. Every coverage table task ID MUST resolve to an actual checkbox task.
+
+      Task-writing constraints:
+      - Follow the checkbox format exactly. The apply phase parses `- [ ]` leaf tasks.
+      - Group tasks under `## AC-### <short acceptance slice name>` headings. The short acceptance slice name SHOULD be Chinese unless it is an exact source-native identifier.
+      - Each AC section MUST include non-checkbox fields: `Acceptance:`, `Source Anchors:`, `Spec:`, `Design:`, `Primary Proof:`, `Required Evidence:`, and `Mock Policy:`.
+      - Each executable task MUST be a checkbox: `- [ ] AC-###.N Task description`.
+      - Checkbox task descriptions MUST be Chinese unless the description is entirely fixed IDs, commands, paths, code identifiers, or source-native terms. Mixed technical nouns are allowed inside Chinese sentences.
+      - Each checkbox MUST be followed by an indented trace block with `Source Anchors:`, `Spec:`, `Design:`, `Acceptance:`, `Source:`, `Preserve:`, `Proof:`, and `Mock Policy:` fields.
+      - Each task block MUST be separated from the next checkbox task block by one blank line. Do not insert blank lines between trace fields inside one task block.
+      - `Source Anchors:` MUST list exact `SA-###` IDs, or `Not applicable` only for concrete repository/setup tasks with no source-backed behavior by design.
+      - Source Anchor references in task trace blocks and coverage tables MUST enumerate exact IDs. Ranges are forbidden.
+      - `Acceptance:` MUST describe the concrete behavior the task contributes to proving, not a file-edit summary.
+      - `Proof:` MUST state observable evidence that verifies the linked Source Anchors, spec scenarios, design obligations, and preserve constraints at source-equivalent fidelity.
+      - `Mock Policy:` MUST state what may be mocked or sandboxed and what must use the default production path.
+      - Every AC section MUST include at least one final verification or acceptance checkbox whose task ID appears in the section's `Primary Proof` / `Required Evidence` and in all relevant coverage table verification columns.
+      - Checkbox task IDs MUST be unique, stable, and match the owning AC prefix. Coverage tables MUST NOT reference task IDs that do not exist.
+      - Broad workspace commands may appear only as supplemental proof; the task or AC MUST also name the exact source-equivalent evidence produced for the linked anchors.
+
+      Acceptance-driven coverage gate:
+      - `tasks.md` MUST begin with a non-checkbox `## Acceptance-Driven Coverage` section.
+      - The section MUST contain exactly three non-checkbox coverage tables in this order: `### Source Anchor Coverage`, `### Requirement / Scenario Coverage`, and `### Design Obligation Coverage`.
+      - `Source Anchor Coverage` columns: `Source Anchor ID`, `Anchor Summary`, `Acceptance Slice IDs`, `Implementation Task IDs`, `Verification Task IDs`, `Acceptance Proof`.
+      - `Source Anchor Coverage` MUST have one row for every Source Anchor ID referenced anywhere in `tasks.md`, and MUST include every current-change source anchor from proposal even if it appears only in preserve or verification context.
+      - `Source Anchor Coverage` MUST contain exactly one `SA-###` per row. Aggregate rows, ranges, or multi-ID cells are forbidden in this table.
+      - `Requirement / Scenario Coverage` columns: `Capability`, `Requirement`, `Scenario`, `Source Anchor IDs`, `Acceptance Slice IDs`, `Implementation Task IDs`, `Verification Task IDs`, `Acceptance Proof`.
+      - `Requirement / Scenario Coverage` MUST have one row for every in-scope requirement scenario.
+      - `Design Obligation Coverage` columns: `Design Section`, `Design Obligation`, `Source Anchor IDs`, `Acceptance Slice IDs`, `Implementation Task IDs`, `Verification Task IDs`, `Acceptance Proof`.
+      - `Design Obligation Coverage` MUST have one row for every material design obligation that affects implementation, preservation, or verification.
+      - Every coverage row MUST map to at least one acceptance slice, concrete task IDs, and source-equivalent proof.
+      - Every `Implementation Task IDs` and `Verification Task IDs` value in all three tables MUST resolve to an actual checkbox task ID. If a row is covered by an AC-level proof only, create an explicit verification checkbox for that proof instead of referencing only the AC heading.
+      - Before finalizing, compare: proposal implementation-candidate `SA-###` set, all `SA-###` references in specs/design/tasks, `Source Anchor Coverage` rows, checkbox trace blocks, and AC `Source Anchors`. Any missing, extra, or status-mismatched ID is a blocker unless explicitly explained as a supported guard/deferred/non-goal row.
+
+      Proof strength:
+      - If a source anchor describes user-visible behavior, proof MUST include user-equivalent interaction, browser-rendered DOM/screenshot, responsive, accessibility, or visual evidence at relevant fidelity.
+      - If a source anchor describes API behavior, proof MUST call or test that contract.
+      - If a source anchor describes persistence, data mutation, migration, idempotency, or transaction behavior, proof MUST assert resulting stored data and relevant invariants.
+      - If a source anchor describes worker, queue, provider, SSE/outbox, reconciler, or async behavior, proof MUST exercise that path with default wiring or deterministic sandbox only where source-compatible.
+      - If a source anchor describes auth, security, privacy, entitlement, asset access, or sensitive data behavior, proof MUST include negative/unauthorized, redaction, audit, or privacy evidence when relevant.
+      - If a source anchor describes failure, edge, disabled, loading, or empty behavior, proof MUST exercise the failing branch and recovery/retry path.
+      - Broad commands such as workspace-wide test suites are supplemental unless tied to exact AC IDs and evidence.
+      - Tasks MUST define an evidence ledger expectation for each AC: commands run, browser/rendered artifacts when applicable, API/DB/job/storage/log/audit facts when applicable, and the default-production-path proof that cannot be replaced by mocks.
+
+      Recommended AC grouping:
+      - Group by externally meaningful user/system acceptance behavior, not by files.
+      - Use several smaller tasks under an AC when needed for implementation order.
+      - Include a final verification task inside each AC slice when the acceptance proof crosses layers.
+      - Keep repository/runtime setup tasks under an AC only when they directly support a source-backed acceptance behavior; otherwise use a short `AC-000 Repository / Runtime Support` section with concrete `Not applicable` justification.
+
+      Final check:
+      - Confirm AC names and checkbox task descriptions are Chinese where they are not source-native identifiers.
+      - Confirm every current-change source anchor has at least one implementation task and one verification/acceptance proof unless the anchor is explicitly deferred/non-goal/reference-only and only used as a guard.
+      - Confirm every in-scope requirement scenario maps to an AC section.
+      - Confirm every material design obligation maps to an AC section.
+      - Confirm every coverage table task ID resolves to a checkbox task and every AC has a final verification/acceptance checkbox.
+      - Confirm there are no orphan implementation-candidate Source Anchors, no aggregate Source Anchor Coverage rows, and no SA ranges anywhere.
+      - Confirm no task asks for unplanned services, integrations, routes, scenes, pages, surfaces, objects, components, states, assets, APIs, tables, jobs, events, providers, deployment environments, or source-out-of-scope behavior.
+      - Confirm every task has observable proof, not just a file-edit statement.
+    requires:
+      - proposal
+      - specs
+      - design
+
+apply:
+  requires: [tasks]
+  tracks: tasks.md
+  instruction: |
+    Read proposal, specs, design, and tasks before coding. Consume source documents through the linked Source Anchor IDs and their registered source document + line ranges.
+
+    Before implementation, build an apply preflight index:
+    - Proposal Source Anchor register rows, implementation-candidate anchors, boundary/guard anchors, and source line ranges.
+    - Spec requirements/scenarios and their `SA-###` references.
+    - Design obligations and their `SA-###` references.
+    - AC sections, checkbox task IDs, trace fields, coverage table rows, and proof/evidence requirements.
+    - Evidence ledger targets for commands, browser/rendered artifacts, API/DB/job/storage/log/audit facts, and default-production-path proof.
+    - Language gate targets: checkbox task descriptions and agent-authored acceptance/proof/preserve/mock-policy explanations.
+
+    If any preflight index check finds SA ranges, orphan implementation-candidate anchors, unresolved task IDs in coverage tables, AC sections without final verification tasks, missing trace fields, English-dominant task descriptions, or proof weaker than source/design obligations, pause and update artifacts before editing code.
+
+    Implementation and acceptance are one workflow in this schema:
+    - Work through AC sections in dependency order.
+    - Before editing for any task, read that task's `Source Anchors:`, `Spec:`, `Design:`, `Acceptance:`, `Source:`, `Preserve:`, `Proof:`, and `Mock Policy:` fields.
+    - Read the linked proposal register rows and only the focused original source line ranges needed for the task.
+    - Do not implement behavior that cannot trace back to proposal, specs, design, Source Anchor IDs, and original source docs.
+    - Do not mark a task complete unless its `Proof:` has been performed and the linked acceptance slice can be accepted at the required fidelity.
+    - If any artifact uses Source Anchor ID ranges such as `SA-001-SA-010`, pause and update artifacts to enumerate exact IDs.
+    - If a task summary or proof is weaker than its Source Anchors, specs, design, or acceptance slice, pause and update artifacts before implementation.
+    - If task descriptions, acceptance/proof explanations, or evidence ledger expectations are English-dominant and not source-native identifiers, pause and update artifacts before implementation.
+    - If implementation reveals a mismatch with Source Anchors or original source docs, pause and update artifacts instead of coding around the mismatch.
+    - Maintain evidence notes while working: for each completed checkbox, record the command, rendered artifact, API/DB/job/storage/log/audit fact, or default-path proof that satisfied the task.
+    - After all tasks are checked off, audit all three `Acceptance-Driven Coverage` tables against completed tasks, implementation evidence, verification evidence, source anchors, and the evidence ledger. The change is ready for archive only after that audit passes.

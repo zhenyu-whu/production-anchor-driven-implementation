@@ -1,0 +1,4 @@
+interface:
+  display_name: "Production Anchor Driven Implementation"
+  short_description: "Sync production-anchor-driven OpenSpec schema"
+  default_prompt: "Use $production-anchor-driven-implementation to install the production-anchor-driven OpenSpec schema and agent runtime constraints for this repository."
